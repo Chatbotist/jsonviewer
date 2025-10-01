@@ -75,6 +75,7 @@
             display: flex;
             gap: 8px;
         }
+        .button-group select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 0.85rem; background-color: white; }
         
         button {
             background-color: #3498db;
@@ -86,6 +87,7 @@
             cursor: pointer;
             transition: background-color 0.2s;
         }
+        button.icon { padding: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
         
         button:hover {
             background-color: #2980b9;
@@ -130,7 +132,7 @@
             position: relative;
         }
         
-        .code-scroll { display: flex; overflow: hidden; }
+        .code-scroll { display: flex; overflow: auto; height: 100%; }
         .line-numbers { flex: 0 0 40px; background-color: #2d2d2d; color: #858585; text-align: right; padding: 12px 8px; border-right: 1px solid #3e3e3e; user-select: none; }
         
         .code-content { padding: 12px; white-space: pre; line-height: 20px; }
@@ -142,6 +144,7 @@
             overflow-x: auto;
             padding-bottom: 5px;
         }
+        .view-select { margin-bottom: 10px; }
         
         .view-option {
             padding: 8px 12px;
@@ -272,7 +275,6 @@
         
         .highlighted {
             background-color: #fff3cd;
-            padding: 2px 4px;
             border-radius: 3px;
         }
         
@@ -303,8 +305,8 @@
         .colon { color: #333; }
 
         /* Единые отступы сверху для окон */
-        .input-section textarea { margin-top: 10px; }
-        #outputArea { margin-top: 10px; }
+        .input-section textarea { margin-top: 0; }
+        #outputArea { margin-top: 0; }
     </style>
 </head>
 <body>
@@ -315,9 +317,9 @@
             <div class="section-header stack">
                 <h2>Ввод JSON</h2>
                 <div class="button-group">
-                    <button id="formatBtn">Форматировать</button>
-                    <button id="inputCopyBtn">Копировать</button>
-                    <button id="clearBtn">Очистить</button>
+                    <button id="formatBtn" class="icon" title="Форматировать">🔧</button>
+                    <button id="inputCopyBtn" class="icon" title="Копировать">📋</button>
+                    <button id="clearBtn" class="icon" title="Очистить">🗑️</button>
                 </div>
             </div>
             <textarea id="jsonInput" placeholder='Введите JSON данные здесь...'></textarea>
@@ -328,19 +330,19 @@
         </section>
         
         <section class="output-section">
-            <div class="section-header">
+            <div class="section-header stack">
                 <h2>Просмотр JSON</h2>
                 <div class="button-group">
-                    <button id="copyBtn">Копировать</button>
+                    <select id="viewSelect">
+                        <option value="tree">Дерево</option>
+                        <option value="code">Код</option>
+                        <option value="text">Текст</option>
+                        <option value="minified">Минифицированный</option>
+                    </select>
+                    <button id="copyBtn" class="icon" title="Копировать">📋</button>
                 </div>
             </div>
             
-            <div class="view-options">
-                <div class="view-option active" data-view="tree">Дерево</div>
-                <div class="view-option" data-view="code">Код</div>
-                <div class="view-option" data-view="text">Текст</div>
-                <div class="view-option" data-view="minified">Минифицированный</div>
-            </div>
             
             <div id="outputArea" class="output-area">
                 Введите JSON данные для просмотра...
@@ -363,7 +365,7 @@
             const formatBtn = document.getElementById('formatBtn');
             const inputCopyBtn = document.getElementById('inputCopyBtn');
             const copyBtn = document.getElementById('copyBtn');
-            const viewOptions = document.querySelectorAll('.view-option');
+            const viewSelect = document.getElementById('viewSelect');
             const inputStatus = document.getElementById('inputStatus');
             const outputStatus = document.getElementById('outputStatus');
             const charCount = document.getElementById('charCount');
@@ -398,11 +400,9 @@
                 copyBtn.addEventListener('click', copyOutput);
                 // Кнопка копирования пути будет создана в заголовке дерева при рендере
                 
-                // Обработчики для опций просмотра
-                viewOptions.forEach(option => {
-                    option.addEventListener('click', () => {
-                        setActiveView(option.dataset.view);
-                    });
+                // Обработчик для выбора режима просмотра
+                viewSelect.addEventListener('change', () => {
+                    setActiveView(viewSelect.value);
                 });
                 
                 // Автоформатирование при валидном JSON с задержкой
@@ -523,14 +523,8 @@
                 
                 // Строку пути показываем только в дереве — теперь рендерится внутри outputArea
                 
-                // Обновление активной кнопки
-                viewOptions.forEach(option => {
-                    if (option.dataset.view === view) {
-                        option.classList.add('active');
-                    } else {
-                        option.classList.remove('active');
-                    }
-                });
+                // Обновление выбранного режима
+                viewSelect.value = view;
                 
                 updateOutput();
             }
@@ -652,7 +646,7 @@
                     codeContent += `<div>${highlightJson(escapeHtml(lines[i]))}</div>`;
                 }
                 const height = Math.max(1, lines.length) * 20 + 24; // строки * line-height + паддинг
-                return `<div class="code-scroll" style="height:${height}px"><div class="line-numbers">${lineNumbers}</div><div class="code-content">${codeContent}</div></div>`;
+                return `<div class="code-scroll"><div class="line-numbers">${lineNumbers}</div><div class="code-content">${codeContent}</div></div>`;
             }
             
             // Подсветка JSON
