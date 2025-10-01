@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мобильный просмотрщик JSON</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+            padding: 10px;
+        }
+        
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+        
+        .content-grid { display: flex; flex-direction: column; gap: 15px; }
+        @media (min-width: 900px) {
+            .content-grid { flex-direction: row; }
+            .input-section, .output-section { flex: 1; }
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            font-size: 1.5rem;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .subtitle {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+        }
+        
+        .input-section, .output-section {
+            background-color: #fff;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .section-header.stack { flex-direction: column; align-items: flex-start; gap: 10px; }
+        
+        h2 {
+            font-size: 1.2rem;
+            color: #2c3e50;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 8px;
+        }
+        
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        button:hover {
+            background-color: #2980b9;
+        }
+        
+        button.secondary {
+            background-color: #95a5a6;
+        }
+        
+        button.secondary:hover {
+            background-color: #7f8c8d;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 60vh;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            resize: none;
+            overflow: auto;
+        }
+        
+        .output-area {
+            height: 60vh;
+            padding: 0 12px 12px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+            overflow: auto;
+            font-family: monospace;
+            font-size: 0.9rem;
+            white-space: pre-wrap;
+        }
+        
+        .code-view {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 0;
+            position: relative;
+        }
+        
+        .code-scroll { display: flex; overflow: hidden; }
+        .line-numbers { flex: 0 0 40px; background-color: #2d2d2d; color: #858585; text-align: right; padding: 12px 8px; border-right: 1px solid #3e3e3e; user-select: none; }
+        
+        .code-content { padding: 12px; white-space: pre; line-height: 20px; }
+        
+        .view-options {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+        
+        .view-option {
+            padding: 8px 12px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+        
+        .view-option.active {
+            background-color: #3498db;
+            color: white;
+        }
+        
+        .json-key {
+            color: #9cdcfe;
+        }
+        
+        .json-string {
+            color: #ce9178;
+        }
+        
+        .json-number {
+            color: #b5cea8;
+        }
+        
+        .json-boolean {
+            color: #569cd6;
+        }
+        
+        .json-null {
+            color: #569cd6;
+        }
+        
+        .json-punctuation {
+            color: #d4d4d4;
+        }
+        
+        .tree-view {
+            padding-left: 0;
+            color: #333;
+        }
+        
+        .tree-line { margin: 4px 0; }
+        
+        .indent { display: inline-block; }
+        .vline { display: inline-block; width: 20px; height: 100%; border-left: 1px solid #ddd; }
+        .vsp { display: inline-block; width: 20px; height: 100%; }
+        
+        .tree-line:last-child::before {
+            height: 10px;
+        }
+        
+        .collapsible {
+            cursor: pointer;
+            position: relative;
+            padding-left: 0;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .collapsible::before {
+            content: "▶";
+            display: inline-block;
+            transition: transform 0.2s;
+            color: #333;
+            width: 12px;
+        }
+        
+        .collapsible.expanded::before {
+            transform: rotate(90deg);
+        }
+        
+        .collapsed-content { display: none; }
+        
+        .collapsible.expanded + .collapsed-content {
+            display: block;
+        }
+        
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: #7f8c8d;
+        }
+        
+        .error {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        
+        .success {
+            color: #27ae60;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .tree-header { position: sticky; top: 0; left: 0; right: 0; background-color: #ecf0f1; padding: 8px 12px; margin-left: -12px; margin-right: -12px; border-bottom: 1px solid #ddd; font-family: monospace; font-size: 0.85rem; display: flex; gap: 10px; align-items: center; z-index: 1; }
+        .tree-header .path-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 12px; }
+        
+        .path-text {
+            flex-grow: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .copy-path-btn {
+            background: none;
+            border: none;
+            color: #3498db;
+            cursor: pointer;
+            padding: 4px 8px;
+            margin-left: 10px;
+            font-size: 0.8rem;
+        }
+        
+        .copy-path-btn:hover {
+            background-color: #d6dbdf;
+            border-radius: 3px;
+        }
+        
+        .highlighted {
+            background-color: #fff3cd;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        
+        .object-name {
+            color: #333;
+            font-weight: normal;
+        }
+        
+        .property-count {
+            color: #7f8c8d;
+            font-size: 0.8em;
+        }
+        
+        .tree-key {
+            color: #333;
+            font-weight: bold;
+        }
+        
+        .tree-value {
+            color: #333;
+            margin-left: 10px;
+            white-space: pre-wrap;
+        }
+        
+        .tree-simple-line { margin: 4px 0; }
+
+        .tree-row { display: grid; grid-template-columns: auto auto auto 1fr; align-items: center; column-gap: 6px; }
+        .colon { color: #333; }
+
+        /* Единые отступы сверху для окон */
+        .input-section textarea { margin-top: 10px; }
+        #outputArea { margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="content-grid">
+        
+        <section class="input-section">
+            <div class="section-header stack">
+                <h2>Ввод JSON</h2>
+                <div class="button-group">
+                    <button id="formatBtn">Форматировать</button>
+                    <button id="inputCopyBtn">Копировать</button>
+                    <button id="clearBtn">Очистить</button>
+                </div>
+            </div>
+            <textarea id="jsonInput" placeholder='Введите JSON данные здесь...'></textarea>
+            <div class="status-bar">
+                <span id="inputStatus"></span>
+                <span id="charCount">0 символов</span>
+            </div>
+        </section>
+        
+        <section class="output-section">
+            <div class="section-header">
+                <h2>Просмотр JSON</h2>
+                <div class="button-group">
+                    <button id="copyBtn">Копировать</button>
+                </div>
+            </div>
+            
+            <div class="view-options">
+                <div class="view-option active" data-view="tree">Дерево</div>
+                <div class="view-option" data-view="code">Код</div>
+                <div class="view-option" data-view="text">Текст</div>
+                <div class="view-option" data-view="minified">Минифицированный</div>
+            </div>
+            
+            <div id="outputArea" class="output-area">
+                Введите JSON данные для просмотра...
+            </div>
+            
+            <div class="status-bar">
+                <span id="outputStatus"></span>
+                <span id="viewType">Дерево</span>
+            </div>
+        </section>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Элементы DOM
+            const jsonInput = document.getElementById('jsonInput');
+            const outputArea = document.getElementById('outputArea');
+            const clearBtn = document.getElementById('clearBtn');
+            const formatBtn = document.getElementById('formatBtn');
+            const inputCopyBtn = document.getElementById('inputCopyBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const viewOptions = document.querySelectorAll('.view-option');
+            const inputStatus = document.getElementById('inputStatus');
+            const outputStatus = document.getElementById('outputStatus');
+            const charCount = document.getElementById('charCount');
+            const viewType = document.getElementById('viewType');
+            const pathBar = document.getElementById('pathBar');
+            const currentPath = document.getElementById('currentPath');
+            const copyPathBtn = document.getElementById('copyPathBtn');
+            
+            // Текущее состояние
+            let currentView = 'tree';
+            let jsonData = null;
+            let selectedPath = '';
+            let highlightedElement = null;
+            
+            // Вспомогательная функция экранирования HTML
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/\"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+            
+            // Инициализация
+            function init() {
+                // Установка обработчиков событий
+                jsonInput.addEventListener('input', handleInputChange);
+                clearBtn.addEventListener('click', clearInput);
+                formatBtn.addEventListener('click', formatJsonImmediate);
+                inputCopyBtn.addEventListener('click', copyInput);
+                copyBtn.addEventListener('click', copyOutput);
+                // Кнопка копирования пути будет создана в заголовке дерева при рендере
+                
+                // Обработчики для опций просмотра
+                viewOptions.forEach(option => {
+                    option.addEventListener('click', () => {
+                        setActiveView(option.dataset.view);
+                    });
+                });
+                
+                // Автоформатирование при валидном JSON с задержкой
+                jsonInput.addEventListener('input', debounceAutoFormat);
+            }
+            
+            // Обработчик изменения ввода
+            function handleInputChange() {
+                const text = jsonInput.value;
+                charCount.textContent = `${text.length} символов`;
+                
+                if (text.trim() === '') {
+                    inputStatus.textContent = '';
+                    outputArea.textContent = 'Введите JSON данные для просмотра...';
+                    outputStatus.textContent = '';
+                    pathBar.classList.add('hidden');
+                    jsonData = null;
+                    return;
+                }
+                
+                try {
+                    jsonData = JSON.parse(text);
+                    inputStatus.textContent = '✓ Валидный JSON';
+                    inputStatus.className = 'success';
+                    updateOutput();
+                } catch (error) {
+                    inputStatus.textContent = '✗ Невалидный JSON';
+                    inputStatus.className = 'error';
+                    outputArea.textContent = `Ошибка: ${error.message}`;
+                    outputStatus.textContent = '';
+                    pathBar.classList.add('hidden');
+                }
+            }
+            
+            // Очистка ввода
+            function clearInput() {
+                jsonInput.value = '';
+                handleInputChange();
+            }
+            
+            // Копирование ввода
+            function copyInput() {
+                const text = jsonInput.value;
+                if (!text) return;
+                navigator.clipboard.writeText(text).then(() => {
+                    inputStatus.textContent = 'Скопировано';
+                    inputStatus.className = 'success';
+                    setTimeout(() => { inputStatus.textContent = ''; }, 1500);
+                }).catch(() => {
+                    inputStatus.textContent = 'Ошибка копирования';
+                    inputStatus.className = 'error';
+                });
+            }
+
+            // Немедленное форматирование
+            function formatJsonImmediate() {
+                if (!jsonData) return;
+                    jsonInput.value = JSON.stringify(jsonData, null, 2);
+                inputStatus.textContent = 'Отформатировано';
+                inputStatus.className = 'success';
+            }
+
+            // Автоформатирование по таймеру
+            let formatTimer = null;
+            function debounceAutoFormat() {
+                if (formatTimer) clearTimeout(formatTimer);
+                formatTimer = setTimeout(() => {
+                    try {
+                        const parsed = JSON.parse(jsonInput.value);
+                        jsonInput.value = JSON.stringify(parsed, null, 2);
+                        jsonData = parsed;
+                        inputStatus.textContent = '✓ Валидный JSON';
+                        inputStatus.className = 'success';
+                        updateOutput();
+                    } catch (_) {
+                        // Не форматируем невалидный JSON
+                    }
+                }, 500);
+            }
+            
+            // Копирование вывода
+            function copyOutput() {
+                let textToCopy;
+                if (currentView === 'tree') {
+                    textToCopy = outputArea.textContent;
+                } else {
+                    textToCopy = outputArea.textContent || outputArea.innerText;
+                }
+                
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    outputStatus.textContent = 'Скопировано в буфер обмена';
+                    setTimeout(() => {
+                        outputStatus.textContent = '';
+                    }, 2000);
+                }).catch(err => {
+                    outputStatus.textContent = 'Ошибка копирования';
+                    console.error('Ошибка копирования:', err);
+                });
+            }
+            
+            // Копирование пути
+            function copyPath() {
+                navigator.clipboard.writeText(selectedPath).then(() => {
+                    outputStatus.textContent = 'Путь скопирован';
+                    setTimeout(() => {
+                        outputStatus.textContent = '';
+                    }, 2000);
+                }).catch(err => {
+                    outputStatus.textContent = 'Ошибка копирования пути';
+                    console.error('Ошибка копирования пути:', err);
+                });
+            }
+            
+            // Установка активного вида
+            function setActiveView(view) {
+                currentView = view;
+                viewType.textContent = getViewName(view);
+                
+                // Строку пути показываем только в дереве — теперь рендерится внутри outputArea
+                
+                // Обновление активной кнопки
+                viewOptions.forEach(option => {
+                    if (option.dataset.view === view) {
+                        option.classList.add('active');
+                    } else {
+                        option.classList.remove('active');
+                    }
+                });
+                
+                updateOutput();
+            }
+            
+            // Получение имени вида
+            function getViewName(view) {
+                const names = {
+                    'tree': 'Дерево',
+                    'code': 'Код',
+                    'text': 'Текст',
+                    'minified': 'Минифицированный'
+                };
+                return names[view] || view;
+            }
+            
+            // Обновление вывода
+            function updateOutput() {
+                if (!jsonData) return;
+                
+                outputArea.className = 'output-area';
+                
+                switch (currentView) {
+                    case 'tree':
+                        outputArea.innerHTML = renderTreeHeader() + renderTreeRoot(jsonData);
+                        outputArea.classList.add('tree-view');
+                        break;
+            function renderTreeHeader() {
+                return `<div class="tree-header"><div class="path-text" id="currentPath">Путь не выбран</div><button class="copy-path-btn" id="copyPathBtn">Копировать путь</button></div>`;
+            }
+                    case 'code':
+                        outputArea.innerHTML = renderCodeView(jsonData);
+                        outputArea.classList.add('code-view');
+                        break;
+                    case 'text':
+                        outputArea.textContent = JSON.stringify(jsonData, null, 2);
+                        break;
+                    case 'minified':
+                        outputArea.textContent = JSON.stringify(jsonData);
+                        break;
+                }
+                
+                // Добавление обработчиков для дерева
+                if (currentView === 'tree') {
+                    addTreeViewHandlers();
+                    const copyPathBtnDynamic = document.getElementById('copyPathBtn');
+                    if (copyPathBtnDynamic) copyPathBtnDynamic.onclick = copyPath;
+                }
+            }
+            
+            // Рендер корня дерева
+            function renderTreeRoot(data) {
+                const isArray = Array.isArray(data);
+                const isObj = data && typeof data === 'object' && !isArray;
+                const count = isObj ? Object.keys(data).length : (isArray ? data.length : 0);
+                const countLabel = isArray ? `[${count}]` : `{${count}}`;
+                let html = `<div class="tree-line tree-row">`;
+                html += `<span class="indent"></span>`;
+                html += `<div class="collapsible" data-path=""><span class="object-name">object</span></div>`;
+                html += `<span class="colon"></span>`;
+                html += `<span class="property-count">${countLabel}</span>`;
+                html += `</div>`;
+                html += `<div class="collapsed-content">` + renderTreeChildren(data, '', 1) + `</div>`;
+                return html;
+            }
+
+            // Рендер детей (объекты/массивы/скаляры)
+            function renderTreeChildren(data, path, depth) {
+                if (data === null || typeof data !== 'object') return '';
+                if (Array.isArray(data)) {
+                    return data.map((item, index) => renderTreeEntry(String(index), item, `${path}[${index}]`, depth)).join('');
+                }
+                const keys = Object.keys(data);
+                return keys.map((key) => renderTreeEntry(key, data[key], path ? `${path}.${key}` : key, depth)).join('');
+            }
+
+            function renderTreeEntry(key, value, fullPath, depth) {
+                const type = typeof value;
+                if (value !== null && type === 'object') {
+                    const isArr = Array.isArray(value);
+                    const count = isArr ? value.length : Object.keys(value).length;
+                    const countLabel = isArr ? `[${count}]` : `{${count}}`;
+                    let html = '<div class="tree-line tree-row">';
+                    html += `<span class="indent">${generateIndent(depth)}</span>`;
+                    html += `<div class="collapsible" data-path="${escapeHtml(fullPath)}"><span class="object-name path-element" data-path="${escapeHtml(fullPath)}">${escapeHtml(key)}</span></div>`;
+                    html += `<span class="colon"></span>`;
+                    html += `<span class="property-count">${countLabel}</span>`;
+                    html += `</div>`;
+                    html += `<div class="collapsed-content">` + renderTreeChildren(value, fullPath, depth + 1) + `</div>`;
+                    return html;
+                }
+                // Скаляр: ключ: значение (без кавычек)
+                const display = value === null ? 'null' : (type === 'string' ? value.replace(/\n/g, '\\n') : String(value));
+                return `<div class="tree-line tree-row">
+                    <span class="indent">${generateIndent(depth)}</span>
+                    <span class="tree-key path-element" data-path="${escapeHtml(fullPath)}">${escapeHtml(key)}</span>
+                    <span class="colon">:</span>
+                    <span class="tree-value">${escapeHtml(display)}</span>
+                </div>`;
+            }
+
+            function generateIndent(depth) {
+                if (depth <= 0) return '';
+                let html = '';
+                for (let i = 0; i < depth - 1; i++) {
+                    html += '<span class="vline"></span>';
+                }
+                html += '<span class="vsp"></span>';
+                return html;
+            }
+            
+            // Рендер кода с подсветкой
+            function renderCodeView(data) {
+                const formattedJson = JSON.stringify(data, null, 2);
+                const lines = formattedJson.split('\n');
+                let lineNumbers = '';
+                let codeContent = '';
+                for (let i = 0; i < lines.length; i++) {
+                    lineNumbers += `<div>${i + 1}</div>`;
+                    codeContent += `<div>${highlightJson(escapeHtml(lines[i]))}</div>`;
+                }
+                const height = Math.max(1, lines.length) * 20 + 24; // строки * line-height + паддинг
+                return `<div class="code-scroll" style="height:${height}px"><div class="line-numbers">${lineNumbers}</div><div class="code-content">${codeContent}</div></div>`;
+            }
+            
+            // Подсветка JSON
+            function highlightJson(line) {
+                return line
+                    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?)/g, function(match) {
+                        let cls = 'json-string';
+                        if (/:$/.test(match)) {
+                            cls = 'json-key';
+                        }
+                        return `<span class="${cls}">${match}</span>`;
+                    })
+                    .replace(/\b(true|false)\b/g, '<span class="json-boolean">$1</span>')
+                    .replace(/\b(null)\b/g, '<span class="json-null">$1</span>')
+                    .replace(/\b-?\d+(\.\d+)?([eE][+-]?\d+)?\b/g, '<span class="json-number">$&</span>')
+                    .replace(/[{}[\],]/g, '<span class="json-punctuation">$&</span>');
+            }
+            
+            // Добавление обработчиков для дерева
+            function addTreeViewHandlers() {
+                // Обработчики для сворачиваемых элементов
+                const collapsibles = document.querySelectorAll('.collapsible');
+                
+                collapsibles.forEach(collapsible => {
+                    // Все элементы изначально закрыты
+                    collapsible.classList.remove('expanded');
+                    const line = collapsible.closest('.tree-line');
+                    const content = line && line.nextElementSibling;
+                    if (content && content.classList.contains('collapsed-content')) {
+                        content.style.display = 'none';
+                    }
+                    
+                    collapsible.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        const line = this.closest('.tree-line');
+                        const content = line && line.nextElementSibling;
+                        if (!content || !content.classList.contains('collapsed-content')) return;
+                        
+                        const isExpanded = this.classList.contains('expanded');
+                        
+                        if (isExpanded) {
+                            this.classList.remove('expanded');
+                            content.style.display = 'none';
+                        } else {
+                            this.classList.add('expanded');
+                            content.style.display = 'block';
+                        }
+                    });
+                });
+                
+                // Обработчики для элементов пути
+                const pathElements = document.querySelectorAll('.path-element');
+                pathElements.forEach(element => {
+                    element.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        
+                        // Убираем подсветку с предыдущего элемента
+                        if (highlightedElement) {
+                            highlightedElement.classList.remove('highlighted');
+                        }
+                        
+                        // Подсвечиваем текущий элемент
+                        this.classList.add('highlighted');
+                        highlightedElement = this;
+                        
+                        selectedPath = this.dataset.path || '';
+                        const currentPathHeader = document.getElementById('currentPath');
+                        if (currentPathHeader) {
+                            currentPathHeader.textContent = selectedPath || 'Путь не выбран';
+                        }
+                    });
+                });
+            }
+            
+            // Запуск приложения
+            init();
+        });
+    </script>
+</body>
+</html>
